@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Math Master Extreme - Jamasu</title>
+    <link href="https://fonts.googleapis.com" rel="stylesheet">
+    <style>
+        :root { --primary: #6c5ce7; --success: #00b894; --error: #d63031; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Itim', cursive; background: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; transition: 0.3s; }
+        body.correct { background: #55efc4; }
+        body.wrong { background: #fab1a0; }
+        .game-card { background: white; padding: 25px; border-radius: 30px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); text-align: center; width: 90%; max-width: 450px; position: relative; }
+        .timer-container { width: 100%; height: 8px; background: #eee; position: absolute; top: 0; left: 0; border-radius: 30px 30px 0 0; }
+        #timer-bar { width: 100%; height: 100%; background: var(--error); transition: width 0.1s linear; }
+        .math-box { font-size: 3rem; margin: 20px 0; color: #2d3436; font-weight: bold; min-height: 80px; }
+        input { width: 100%; padding: 15px; margin: 10px 0; border: 3px solid #ddd; border-radius: 15px; font-family: 'Itim'; font-size: 1.5rem; text-align: center; }
+        .btn { background: var(--primary); color: white; border: none; padding: 15px; border-radius: 15px; font-size: 1.2rem; cursor: pointer; width: 100%; font-family: 'Itim'; box-shadow: 0 5px #4834d4; }
+        .comment-box { padding: 15px; border-radius: 15px; margin: 15px 0; font-weight: bold; font-size: 1.2rem; }
+        #game-screen, #result-screen { display: none; }
+        .combo-badge { color: #e67e22; font-weight: bold; font-size: 1.2rem; display: block; height: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="game-card">
+    <div class="timer-container"><div id="timer-bar"></div></div>
+    
+    <div id="start-screen">
+        <h1>🚀 Math Master</h1>
+        <input type="text" id="p-name" placeholder="ชื่อเล่น" maxlength="10">
+        <input type="number" id="p-age" placeholder="อายุ">
+        <select id="p-grade" style="width:100%; padding:12px; border-radius:12px; margin-bottom:10px; font-family:'Itim';">
+            <option value="p13">ประถม (ง่าย)</option>
+            <option value="m13">มัธยม (กลาง)</option>
+            <option value="expert">18+ (นรกแตก)</option>
+        </select>
+        <button class="btn" onclick="startGame()">ลุยเลย!</button>
+    </div>
+
+    <div id="game-screen">
+        <span class="combo-badge" id="combo-text"></span>
+        <div class="math-box" id="math-question">...</div>
+        <input type="number" id="user-input" inputmode="numeric" placeholder="ตอบมา!">
+        <button class="btn" onclick="checkAnswer()">ส่ง!</button>
+    </div>
+
+    <div id="result-screen">
+        <h2 id="final-score-title"></h2>
+        <div id="comment-area" class="comment-box"></div>
+        <button class="btn" onclick="location.reload()">ลองใหม่ไหมล่ะ?</button>
+    </div>
+</div>
+
+<script>
+    let score = 0, currentQ = 1, ans = 0, timer, timeLeft, combo = 0;
+    const maxQ = 10;
+
+    function startGame() {
+        if (!document.getElementById('p-name').value) { alert("ใส่ชื่อก่อนไอ้หนู!"); return; }
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'block';
+        createQuiz();
+    }
+
+    function createQuiz() {
+        if (currentQ > maxQ) { finishGame(); return; }
+        let grade = document.getElementById('p-grade').value;
+        let age = parseInt(document.getElementById('p-age').value);
+        if (age >= 18) grade = 'expert';
+
+        // ระบบสุ่มโจทย์ (ย่อให้สั้นลง)
+        let a = Math.floor(Math.random() * 20) + 1, b = Math.floor(Math.random() * 10) + 1;
+        let op = '+';
+        if (grade === 'p13') { ans = a + b; op = '+'; }
+        else if (grade === 'm13') { a = a * 2; b = b * 2; ans = a - b; op = '-'; }
+        else { a = Math.floor(Math.random() * 30) + 11; b = Math.floor(Math.random() * 15) + 2; ans = a * b; op = '×'; }
+
+        document.getElementById('math-question').innerText = `${a} ${op} ${b}`;
+        document.getElementById('user-input').value = '';
+        document.getElementById('user-input').focus();
+        startTimer();
+    }
+
+    function startTimer() {
+        clearInterval(timer);
+        // ถ้า Combo เยอะ จะได้เวลาเพิ่มนิดหน่อย
+        timeLeft = 5.0 + (combo >= 3 ? 1.5 : 0);
+        timer = setInterval(() => {
+            timeLeft -= 0.1;
+            document.getElementById('timer-bar').style.width = (timeLeft / 5 * 100) + "%";
+            if (timeLeft <= 0) { 
+                combo = 0; 
+                document.getElementById('combo-text').innerText = "";
+                triggerFeedback('wrong'); 
+                next(); 
+            }
+        }, 100);
+    }
+
+    function checkAnswer() {
+        clearInterval(timer);
+        let val = parseInt(document.getElementById('user-input').value);
+        if (val === ans) {
+            score++; combo++;
+            if (combo >= 3) document.getElementById('combo-text').innerText = `🔥 COMBO X${combo}!`;
+            triggerFeedback('correct');
+        } else {
+            combo = 0;
+            document.getElementById('combo-text').innerText = "";
+            triggerFeedback('wrong');
+        }
+        next();
+    }
+
+    function next() {
+        currentQ++;
+        setTimeout(createQuiz, 400);
+    }
+
+    function triggerFeedback(type) {
+        document.body.classList.add(type);
+        if (type === 'wrong' && navigator.vibrate) navigator.vibrate(300);
+        setTimeout(() => document.body.classList.remove(type), 300);
+    }
+
+    function finishGame() {
+        document.getElementById('game-screen').style.display = 'none';
+        document.getElementById('result-screen').style.display = 'block';
+        document.getElementById('final-score-title').innerText = `คะแนนของคุณคือ ${score}/10`;
+        
+        let comment = "";
+        let color = "";
+
+        // --- ระบบประเมิน (ปากแจ๋ว) ---
+        if (score === 10) {
+            comment = "🌟 พระเจ้าช่วย! คุณมันอัจฉริยะกลับชาติมาเกิด! สุดยอดไปเลยครับท่านเทพ!";
+            color = "#d1f2eb";
+        } else if (score >= 7) {
+            comment = "👍 เก่งมากครับ! อีกนิดเดียวจะสมบูรณ์แบบแล้ว ฝึกอีกนิดนะ";
+            color = "#d6eaf8";
+        } else if (score >= 5) {
+            comment = "😐 ก็พอถูไถนะ... แต่บอกตรงๆ ว่ายังห่างไกลคำว่าเก่งเยอะ";
+            color = "#fef9e7";
+        } else if (score >= 1) {
+            comment = "🙄 นี่ใช้สมองหรือใช้หัวเข่าคิดครับ? คะแนนน้อยจนน่าตกใจ ไปพักผ่อนเถอะ";
+            color = "#fadbd8";
+        } else {
+            comment = "🤬 โอ๊ย! 0 คะแนนเนี่ยนะ? กลับไปเรียน ป.1 ใหม่เถอะ เสียดายค่าเทอมแทนพ่อแม่จริงๆ!";
+            color = "#f1948a";
+        }
+
+        const area = document.getElementById('comment-area');
+        area.innerText = comment;
+        area.style.backgroundColor = color;
+    }
+
+    document.getElementById('user-input').addEventListener('keypress', e => e.key === 'Enter' && checkAnswer());
+</script>
+</body>
+</html>
